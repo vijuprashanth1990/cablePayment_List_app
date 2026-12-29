@@ -142,7 +142,7 @@ class _SearchPageState extends State<SearchPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text("Payment_List Search")),
+      appBar: AppBar(title: Text("Cable Customer Search")),
       body: SingleChildScrollView(
         child: Column(
           children: [
