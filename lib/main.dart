@@ -15,10 +15,33 @@ final GoogleSignIn _googleSignIn = GoogleSignIn(
 String? idToken = "";
 
 final paymentListAppUrl =
-    "https://script.google.com/macros/s/AKfycbxV2vGoGZF0DWli_Ckx3glB8vBCspESEn9_KJJt0SHSTVMhx8-nRibPF7UrY4IfjWgZ/exec"; // Replace with deployed script URL
+    "https://script.google.com/macros/s/AKfycbxJtNeeLB6ZRPjnJrNW-PUlDgBoHVzTzJqR3aUqutkRUDw2LCPjhHqOfOMLs122peAU/exec"; // Replace with deployed script URL
 
 final groupWiseAppUrl =
     "https://script.google.com/macros/s/AKfycbyCsHgCa7j8LMC8ZChmLX__xZCzzkcByNHS2UkrvxAHhWwaGnLfteu7snDijVhCr0oI/exec";
+
+final areaList = [
+  "GN",
+  "RRN",
+  "NTN",
+  "ANG",
+  "SBN",
+  "BG",
+  "MKN",
+  "BLGA",
+  "KRN",
+  "BLGB",
+  "INDN",
+  "SKRN",
+  "PUP",
+  "MRGN",
+  "All",
+];
+final agentList = ["RV", "AV", "MM", "All"];
+final msoList = ["ANR-118", "CBE-661", "All"];
+final packageList = ["BA-Pack", "BR-Pack", "S-Pack", "HD-Pack", "All"];
+final boxStatusList = ["Active", "InActive", "InBox", "All"];
+final payStatusList = ["Paid", "Unpaid", "All"];
 
 class PaymentListApp extends StatelessWidget {
   const PaymentListApp({super.key});
@@ -41,16 +64,18 @@ class SearchPage extends StatefulWidget {
 class _SearchPageState extends State<SearchPage> {
   List<List<dynamic>> results = [];
 
+  final tokenController = TextEditingController();
+  // Dropdown selections are stored as state, not TextEditingControllers.
+  String selectedArea = "All";
+  String selectedAgent = "All";
+  final cblIdController = TextEditingController();
   final nameController = TextEditingController();
-  final chitIdController = TextEditingController();
-  final englishNameController = TextEditingController();
-  final areaController = TextEditingController();
-  final agentController = TextEditingController();
+  String selectedMso = "All";
+  final stbNoController = TextEditingController();
+  String selectedPackage = "All";
   final phoneController = TextEditingController();
-  final groupController = TextEditingController();
-  final payStatusController = TextEditingController(
-    text: "All",
-  ); // default value
+  String selectedBoxStatus = "All";
+  String selectedPayStatus = "All";
 
   bool isLoading = false;
 
@@ -60,18 +85,17 @@ class _SearchPageState extends State<SearchPage> {
     try {
       final uri = Uri.parse(paymentListAppUrl).replace(
         queryParameters: {
-          'idToken': nameController.text, //idToken,
-          if (chitIdController.text.isNotEmpty) 'chitId': chitIdController.text,
-          if (englishNameController.text.isNotEmpty)
-            'englishName': englishNameController.text,
-          if (areaController.text.isNotEmpty) 'area': areaController.text,
-          if (agentController.text.isNotEmpty) 'agent': agentController.text,
-          if (phoneController.text.isNotEmpty) 'phone': phoneController.text,
-          if (groupController.text.isNotEmpty)
-            'groupNameList': groupController.text,
-          if (payStatusController.text.isNotEmpty &&
-              payStatusController.text != "All")
-            'payStatus': payStatusController.text,
+          'idToken': tokenController.text, //idToken,
+          if (selectedArea != "All") 'area': selectedArea,
+          if (selectedAgent != "All") 'agent': selectedAgent,
+          if (cblIdController.text.isNotEmpty) 'cblId': cblIdController.text,
+          if (nameController.text.isNotEmpty) 'name': nameController.text,
+          if (selectedMso != "All") 'mso': selectedMso,
+          if (stbNoController.text.isNotEmpty) 'stbNo': stbNoController.text,
+          if (selectedPackage != "All") 'pack': selectedPackage,
+          if (phoneController.text.isNotEmpty) 'phoneNo': phoneController.text,
+          if (selectedBoxStatus != "All") 'boxStatus': selectedBoxStatus,
+          if (selectedPayStatus != "All") 'payStatus': selectedPayStatus,
         },
       );
 
@@ -109,16 +133,21 @@ class _SearchPageState extends State<SearchPage> {
   }
 
   void clearFields() {
-    chitIdController.clear();
-    englishNameController.clear();
-    areaController.clear();
-    agentController.clear();
+    cblIdController.clear();
+    nameController.clear();
+    stbNoController.clear();
     phoneController.clear();
-    groupController.clear();
-    payStatusController.text = "All";
 
     setState(() {
-      results = []; // optional: clear results too
+      // Reset all dropdown selections. Their keys below recreate the fields
+      // with these new initial values.
+      selectedArea = "All";
+      selectedAgent = "All";
+      selectedMso = "All";
+      selectedPackage = "All";
+      selectedBoxStatus = "All";
+      selectedPayStatus = "All";
+      results = [];
     });
   }
 
@@ -152,51 +181,144 @@ class _SearchPageState extends State<SearchPage> {
               child: Column(
                 children: [
                   TextField(
+                    controller: tokenController,
+                    decoration: InputDecoration(labelText: "Token"),
+                  ),
+                  SizedBox(height: 20),
+                  DropdownButtonFormField<String>(
+                    key: ValueKey('area-$selectedArea'),
+                    initialValue: selectedArea,
+                    items: areaList.toSet().map((value) {
+                      return DropdownMenuItem<String>(
+                        value: value,
+                        child: Text(value),
+                      );
+                    }).toList(),
+                    onChanged: (newValue) {
+                      if (newValue == null) return;
+                      setState(() => selectedArea = newValue);
+                      debugPrint("Selected filter: $selectedArea");
+                    },
+                    decoration: InputDecoration(
+                      labelText: "Area",
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  SizedBox(height: 20),
+                  DropdownButtonFormField<String>(
+                    key: ValueKey('agent-$selectedAgent'),
+                    initialValue: selectedAgent,
+                    items: agentList.toSet().map((value) {
+                      return DropdownMenuItem<String>(
+                        value: value,
+                        child: Text(value),
+                      );
+                    }).toList(),
+                    onChanged: (newValue) {
+                      if (newValue == null) return;
+                      setState(() => selectedAgent = newValue);
+                      debugPrint("Selected filter: $selectedAgent");
+                    },
+                    decoration: InputDecoration(
+                      labelText: "Agent",
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+
+                  SizedBox(height: 5),
+                  TextField(
+                    controller: cblIdController,
+                    decoration: InputDecoration(labelText: "Cbl Id"),
+                  ),
+                  SizedBox(height: 10),
+                  TextField(
                     controller: nameController,
                     decoration: InputDecoration(labelText: "Name"),
                   ),
-                  TextField(
-                    controller: chitIdController,
-                    decoration: InputDecoration(labelText: "Chit ID"),
-                  ),
-                  TextField(
-                    controller: englishNameController,
-                    decoration: InputDecoration(labelText: "English Name"),
-                  ),
-                  TextField(
-                    controller: areaController,
-                    decoration: InputDecoration(labelText: "Area"),
-                  ),
-                  TextField(
-                    controller: agentController,
-                    decoration: InputDecoration(labelText: "Collection Agent"),
-                  ),
-                  TextField(
-                    controller: phoneController,
-                    decoration: InputDecoration(labelText: "Phone Number"),
-                  ),
-                  TextField(
-                    controller: groupController,
+                  SizedBox(height: 20),
+                  DropdownButtonFormField<String>(
+                    key: ValueKey('mso-$selectedMso'),
+                    initialValue: selectedMso,
+                    items: msoList.toSet().map((value) {
+                      return DropdownMenuItem<String>(
+                        value: value,
+                        child: Text(value),
+                      );
+                    }).toList(),
+                    onChanged: (newValue) {
+                      if (newValue == null) return;
+                      setState(() => selectedMso = newValue);
+                      debugPrint("Selected filter: $selectedMso");
+                    },
                     decoration: InputDecoration(
-                      labelText: "Group Specific Name List",
+                      labelText: "MSO",
+                      border: OutlineInputBorder(),
                     ),
                   ),
-                  SizedBox(height: 10),
+                  SizedBox(height: 5),
+                  TextField(
+                    controller: stbNoController,
+                    decoration: InputDecoration(labelText: "STB No"),
+                  ),
+                  SizedBox(height: 20),
                   DropdownButtonFormField<String>(
-                    initialValue: payStatusController.text,
-                    items: ["Paid", "Unpaid", "All"]
-                        .map(
-                          (value) => DropdownMenuItem(
-                            value: value,
-                            child: Text(value),
-                          ),
-                        )
-                        .toList(),
+                    key: ValueKey('package-$selectedPackage'),
+                    initialValue: selectedPackage,
+                    items: packageList.toSet().map((value) {
+                      return DropdownMenuItem<String>(
+                        value: value,
+                        child: Text(value),
+                      );
+                    }).toList(),
                     onChanged: (newValue) {
-                      setState(() {
-                        payStatusController.text = newValue!;
-                      });
-                      print("Selected filter: ${payStatusController.text}");
+                      if (newValue == null) return;
+                      setState(() => selectedPackage = newValue);
+                      debugPrint("Selected filter: $selectedPackage");
+                    },
+                    decoration: InputDecoration(
+                      labelText: "Package",
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  SizedBox(height: 5),
+                  TextField(
+                    controller: phoneController,
+                    decoration: InputDecoration(labelText: "Phone"),
+                  ),
+                  SizedBox(height: 20),
+                  DropdownButtonFormField<String>(
+                    key: ValueKey('boxStatus-$selectedBoxStatus'),
+                    initialValue: selectedBoxStatus,
+                    items: boxStatusList.toSet().map((value) {
+                      return DropdownMenuItem<String>(
+                        value: value,
+                        child: Text(value),
+                      );
+                    }).toList(),
+                    onChanged: (newValue) {
+                      if (newValue == null) return;
+                      setState(() => selectedBoxStatus = newValue);
+                      debugPrint("Selected filter: $selectedBoxStatus");
+                    },
+                    decoration: InputDecoration(
+                      labelText: "Box Status",
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  SizedBox(height: 20),
+                  DropdownButtonFormField<String>(
+                    key: ValueKey('payStatus-$selectedPayStatus'),
+                    initialValue: selectedPayStatus,
+                    items: payStatusList.toSet().map((value) {
+                      return DropdownMenuItem<String>(
+                        value: value,
+                        child: Text(value),
+                      );
+                    }).toList(),
+                    onChanged: (newValue) {
+                      if (newValue == null) return;
+                      setState(() => selectedPayStatus = newValue);
+                      debugPrint("Selected filter: $selectedPayStatus");
                     },
                     decoration: InputDecoration(
                       labelText: "Payment Status",
@@ -246,11 +368,11 @@ class _SearchPageState extends State<SearchPage> {
                       final row = results[index + 1]; // skip header
                       return Card(
                         child: ListTile(
-                          title: Text("${row[2]} - ${row[3]}"),
+                          title: Text("${row[1]} - ${row[3]}"),
                           subtitle: Text(
-                            "Area: ${row[4]}, Agent: ${row[5]}, Phone: ${row[6]}",
+                            "Prev Bal : ${row[13]}, Final Amt: ${row[14]}, Status: ${row[18]}",
                           ),
-                          trailing: Text("Balance: ${row[29]}"),
+                          trailing: Text("Balance: ${row[17]}"),
                           onTap: () {
                             Navigator.push(
                               context,
@@ -278,12 +400,12 @@ class DetailPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // Split Group Specific Name List by comma
-    final groupList = (row[19] ?? "")
-        .toString()
-        .split(",")
-        .map((s) => s.trim())
-        .where((s) => s.isNotEmpty)
-        .toList();
+    // final groupList = (row[19] ?? "")
+    //     .toString()
+    //     .split(",")
+    //     .map((s) => s.trim())
+    //     .where((s) => s.isNotEmpty)
+    //     .toList();
 
     return Scaffold(
       appBar: AppBar(
@@ -306,106 +428,104 @@ class DetailPage extends StatelessWidget {
               },
               border: TableBorder.all(color: Colors.grey),
               children: [
-                _buildRow("Chit ID", row[2]),
-                _buildRow("English Name", row[3]),
-                _buildRow("Area", row[4]),
-                _buildRow("Collection Agent", row[5]),
-                _buildRow("Phone Number", row[6]),
-                _buildRow("Own House", row[7]),
-                _buildRow("Chit Taken", row[17]),
-                _buildRow("No. Of Taken Chits", row[18]),
-                _buildRow("Group Specific Name List", row[19]),
-                _buildRow("No. Of Chits", row[20]),
-                _buildRow("Indv Grp Amt", row[21]),
-                _buildRow("Grp Amt", row[22]),
-                _buildRow("Prev Bal", row[24]),
-                _buildRow("Interrest Amt", row[25]),
-                _buildRow("Final Amt", row[26]),
-                _buildRow("Cash Collected Amt", row[27]),
-                _buildRow("Online Collected Amt", row[28]),
-                _buildRow("Real Balance", row[29]),
-                _buildRow("Prev Bal From", row[30]),
+                _buildRow("Cbl Id", row[1]),
+                _buildRow("Name", row[3]),
+                _buildRow("MSO", row[4]),
+                _buildRow("STB No.", row[5]),
+                _buildRow("Pack", row[6]),
+                _buildRow("Phone No.", row[7]),
+                _buildRow("Extra Pack", row[8]),
+                _buildRow("EC Amt", row[9]),
+                _buildRow("Pack Amt", row[10]),
+                _buildRow("Extra Pack Amt", row[11]),
+                _buildRow("Disc", row[12]),
+                _buildRow("Prev Bal", row[13]),
+                _buildRow("Final Amt", row[14]),
+                _buildRow("Cash Collected Amt", row[15]),
+                _buildRow("Onine Collected Amt", row[16]),
+                _buildRow("Balance", row[17]),
+                _buildRow("Status", row[18]),
               ],
             ),
 
             SizedBox(height: 20),
 
-            Row(
-              mainAxisAlignment: MainAxisAlignment.start,
-              children: [
-                Text(
-                  "Get Last Bidding Details:",
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
-                ),
-                SizedBox(width: 16),
-                InkWell(
-                  child: Text(
-                    "Click Here",
-                    style: TextStyle(
-                      color: Colors.blue,
-                      fontWeight: FontWeight.bold,
-                      // decoration: TextDecoration.underline,
-                      fontSize: 16,
-                    ),
-                  ),
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => BiddingDetailsPage(
-                          groupName: row[19]
-                              .replaceAll(RegExp(r'[\r\n]+'), '')
-                              .replaceAll(" ", "")
-                              .toString(),
-                          custName:
-                              "${row[2].toString()} : ${row[3].toString()}",
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ],
-            ),
+            // Row(
+            //   mainAxisAlignment: MainAxisAlignment.start,
+            //   children: [
+            //     Text(
+            //       "Get Last Bidding Details:",
+            //       style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+            //     ),
+            //     SizedBox(width: 16),
+            //     InkWell(
+            //       child: Text(
+            //         "Click Here",
+            //         style: TextStyle(
+            //           color: Colors.blue,
+            //           fontWeight: FontWeight.bold,
+            //           // decoration: TextDecoration.underline,
+            //           fontSize: 16,
+            //         ),
+            //       ),
+            //       onTap: () {
+            //         Navigator.push(
+            //           context,
+            //           MaterialPageRoute(
+            //             builder: (context) => BiddingDetailsPage(
+            //               groupName: row[19]
+            //                   .replaceAll(RegExp(r'[\r\n]+'), '')
+            //                   .replaceAll(" ", "")
+            //                   .toString(),
+            //               custName:
+            //                   "${row[2].toString()} : ${row[3].toString()}",
+            //             ),
+            //           ),
+            //         );
+            //       },
+            //     ),
+            //   ],
+            // ),
 
-            SizedBox(height: 20),
+            // SizedBox(height: 20),
 
-            Text(
-              "Group Specific Name List:",
-              style: TextStyle(fontWeight: FontWeight.bold),
-            ),
+            // Text(
+            //   "Group Specific Name List:",
+            //   style: TextStyle(fontWeight: FontWeight.bold),
+            // ),
 
-            // Display each group as a link
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: groupList.map((group) {
-                return InkWell(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4.0),
-                    child: Text(
-                      group,
-                      style: TextStyle(
-                        color: Colors.blue,
-                        // decoration: TextDecoration.underline,
-                      ),
-                    ),
-                  ),
-                  onTap: () {
-                    // Extract text before "-" if present
-                    final sheetName = group.contains("-")
-                        ? group.split("-")[0].trim()
-                        : group;
+            // // Display each group as a link
+            // Column(
+            //   crossAxisAlignment: CrossAxisAlignment.start,
+            //   children: groupList.map((group) {
+            //     return InkWell(
+            //       child: Padding(
+            //         padding: const EdgeInsets.symmetric(vertical: 4.0),
+            //         child: Text(
+            //           group,
+            //           style: TextStyle(
+            //             color: Colors.blue,
+            //             // decoration: TextDecoration.underline,
+            //           ),
+            //         ),
+            //       ),
+            //       onTap: () {
+            //         // Extract text before "-" if present
+            //         final sheetName = group.contains("-")
+            //             ? group.split("-")[0].trim()
+            //             : group;
 
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) =>
-                            GroupDetailsPage(sheetName: sheetName),
-                      ),
-                    );
-                  },
-                );
-              }).toList(),
-            ),
+            //         Navigator.push(
+            //           context,
+            //           MaterialPageRoute(
+            //             builder: (context) =>
+            //                 GroupDetailsPage(sheetName: sheetName),
+            //           ),
+            //         );
+            //       },
+            //     );
+            //   }).toList(),
+            // ),
           ],
         ),
       ),
