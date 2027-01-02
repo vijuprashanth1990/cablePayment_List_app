@@ -15,7 +15,7 @@ final GoogleSignIn _googleSignIn = GoogleSignIn(
 String? idToken = "";
 
 final paymentListAppUrl =
-    "https://script.google.com/macros/s/AKfycbxHtwkGR2Tula7J3gKR1-ImCOBqSL2Q0gbjawFJTZ40qP3whl4O96r1yXr6XCJWorziRg/exec"; // Replace with deployed script URL
+    "https://script.google.com/macros/s/AKfycbxzUhl8hOF0yOei7ZaZ--ffORz_aNLeVoFwgBhDsQpMyJAyYiX261IgWCKdUddsdGvhXg/exec"; // Replace with deployed script URL
 
 // final groupWiseAppUrl =
 //     "https://script.google.com/macros/s/AKfycbyCsHgCa7j8LMC8ZChmLX__xZCzzkcByNHS2UkrvxAHhWwaGnLfteu7snDijVhCr0oI/exec";
@@ -668,9 +668,8 @@ class _DetailPageState extends State<DetailPage> {
     final statusColor = status.toLowerCase() == 'active'
         ? const Color(0xFF21834A)
         : status.toLowerCase() == 'inactive'
-            ? const Color(0xFFAD6500)
-            : const Color(0xFFB91C1C);
-
+        ? const Color(0xFFAD6500)
+        : const Color(0xFFB91C1C);
 
     return PopScope(
       canPop: false,
@@ -790,49 +789,63 @@ class _DetailPageState extends State<DetailPage> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                                Text(
-                                  'OUTSTANDING BALANCE',
-                                  style: TextStyle(
-                                    color: Colors.white.withOpacity(.78),
-                                    fontSize: 11,
-                                    letterSpacing: 1,
-                                    fontWeight: FontWeight.w700,
+                              Text(
+                                'OUTSTANDING BALANCE',
+                                style: TextStyle(
+                                  color: Colors.white.withOpacity(.78),
+                                  fontSize: 11,
+                                  letterSpacing: 1,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  '₹${balance.toStringAsFixed(2)}',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 30,
+                                    fontWeight: FontWeight.w800,
                                   ),
                                 ),
-                                const SizedBox(height: 4),
-                                FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  alignment: Alignment.centerLeft,
-                                  child: Text(
-                                    '₹${balance.toStringAsFixed(2)}',
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 30,
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                ),
+                              ),
                             ],
                           ),
                         ),
                         const SizedBox(width: 12),
-                        if (['active', 'inactive', 'inbox'].contains(status.toLowerCase()))
+                        if ([
+                          'active',
+                          'inactive',
+                          'inbox',
+                        ].contains(status.toLowerCase()))
                           Flexible(
                             child: Align(
                               alignment: Alignment.centerRight,
                               child: ElevatedButton(
-                                onPressed: _isStatusUpdating || _isPaymentFlowActive
+                                onPressed:
+                                    _isStatusUpdating || _isPaymentFlowActive
                                     ? null
                                     : () => changeStatus(status),
                                 style: ElevatedButton.styleFrom(
-                                  backgroundColor: status.toLowerCase() == 'active'
+                                  backgroundColor:
+                                      status.toLowerCase() == 'active'
                                       ? const Color(0xFFB91C1C)
                                       : const Color(0xFF16834A),
                                   foregroundColor: Colors.white,
-                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 14,
+                                  ),
                                 ),
-                                child: Text(_isStatusUpdating ? 'Updating…' :
-                                    status.toLowerCase() == 'active' ? 'Deactivate' : 'Activate'),
+                                child: Text(
+                                  _isStatusUpdating
+                                      ? 'Updating…'
+                                      : status.toLowerCase() == 'active'
+                                      ? 'Deactivate'
+                                      : 'Activate',
+                                ),
                               ),
                             ),
                           ),
@@ -1133,19 +1146,25 @@ class _DetailPageState extends State<DetailPage> {
 
   Future<void> changeStatus(String currentStatus) async {
     if (_isStatusUpdating || _isPaymentFlowActive) return;
-    final newStatus = currentStatus.toLowerCase() == 'active' ? 'InActive' : 'Active';
+    final newStatus = currentStatus.toLowerCase() == 'active'
+        ? 'InActive'
+        : 'Active';
     setState(() => _isStatusUpdating = true);
     try {
-      final response = await http.post(Uri.parse(paymentListAppUrl), body: {
-        'idToken': 'viju',
-        'action': 'updateStatus',
-        'customerId': row[1].toString(),
-        'sheetName': row[19].toString(),
-        'rowNumber': row[20].toString(),
-        'newStatus': newStatus,
-        'currentStatus': currentStatus,
-      });
-      if (response.statusCode != 200) throw Exception('HTTP ${response.statusCode}');
+      final response = await http.post(
+        Uri.parse(paymentListAppUrl),
+        body: {
+          'idToken': 'viju',
+          'action': 'updateStatus',
+          'customerId': row[1].toString(),
+          'sheetName': row[19].toString(),
+          'rowNumber': row[20].toString(),
+          'newStatus': newStatus,
+          'currentStatus': currentStatus,
+        },
+      );
+      if (response.statusCode != 200)
+        throw Exception('HTTP ${response.statusCode}');
       final result = jsonDecode(response.body);
       if (result['status'] != 'Success') {
         throw Exception(result['message'] ?? 'Status update failed');
@@ -1156,12 +1175,18 @@ class _DetailPageState extends State<DetailPage> {
         _paymentUpdated = true;
       });
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Status updated to $newStatus'), backgroundColor: Colors.green),
+        SnackBar(
+          content: Text('Status updated to $newStatus'),
+          backgroundColor: Colors.green,
+        ),
       );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Status update failed: $e'), backgroundColor: Colors.red),
+        SnackBar(
+          content: Text('Status update failed: $e'),
+          backgroundColor: Colors.red,
+        ),
       );
     } finally {
       if (mounted) setState(() => _isStatusUpdating = false);
