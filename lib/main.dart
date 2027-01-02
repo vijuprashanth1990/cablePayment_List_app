@@ -15,10 +15,10 @@ final GoogleSignIn _googleSignIn = GoogleSignIn(
 String? idToken = "";
 
 final paymentListAppUrl =
-    "https://script.google.com/macros/s/AKfycbxJtNeeLB6ZRPjnJrNW-PUlDgBoHVzTzJqR3aUqutkRUDw2LCPjhHqOfOMLs122peAU/exec"; // Replace with deployed script URL
+    "https://script.google.com/macros/s/AKfycbxVQXKpy1aJmLhj3SovHoExCQ7HGqZgWUzmE1b4DREfUKeXbep7QFdIGgKO6nb-7jYjVg/exec"; // Replace with deployed script URL
 
-final groupWiseAppUrl =
-    "https://script.google.com/macros/s/AKfycbyCsHgCa7j8LMC8ZChmLX__xZCzzkcByNHS2UkrvxAHhWwaGnLfteu7snDijVhCr0oI/exec";
+// final groupWiseAppUrl =
+//     "https://script.google.com/macros/s/AKfycbyCsHgCa7j8LMC8ZChmLX__xZCzzkcByNHS2UkrvxAHhWwaGnLfteu7snDijVhCr0oI/exec";
 
 final areaList = [
   "GN",
@@ -373,13 +373,17 @@ class _SearchPageState extends State<SearchPage> {
                             "Prev Bal : ${row[13]}, Final Amt: ${row[14]}, Status: ${row[18]}",
                           ),
                           trailing: Text("Balance: ${row[17]}"),
-                          onTap: () {
-                            Navigator.push(
+                          onTap: () async {
+                            final updated = await Navigator.push<bool>(
                               context,
                               MaterialPageRoute(
                                 builder: (context) => DetailPage(row: row),
                               ),
                             );
+
+                            if (updated == true && mounted) {
+                              await search();
+                            }
                           },
                         ),
                       );
@@ -392,143 +396,107 @@ class _SearchPageState extends State<SearchPage> {
   }
 }
 
-class DetailPage extends StatelessWidget {
+class DetailPage extends StatefulWidget {
   final List<dynamic> row;
-
   const DetailPage({super.key, required this.row});
+  @override
+  State<DetailPage> createState() => _DetailPageState();
+}
+
+class _DetailPageState extends State<DetailPage> {
+  bool _isPaymentFlowActive = false;
+  bool _paymentUpdated = false;
+  List<dynamic> get row => widget.row;
 
   @override
   Widget build(BuildContext context) {
-    // Split Group Specific Name List by comma
-    // final groupList = (row[19] ?? "")
-    //     .toString()
-    //     .split(",")
-    //     .map((s) => s.trim())
-    //     .where((s) => s.isNotEmpty)
-    //     .toList();
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) {
+          Navigator.pop(context, _paymentUpdated);
+        }
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text("Details"),
+          leading: IconButton(
+            icon: Icon(Icons.arrow_back),
+            onPressed: () => Navigator.pop(context, _paymentUpdated),
+          ),
+        ),
+        body: SingleChildScrollView(
+          padding: const EdgeInsets.all(16.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Other fields table
+              Table(
+                columnWidths: const {
+                  0: IntrinsicColumnWidth(),
+                  1: FlexColumnWidth(),
+                },
+                border: TableBorder.all(color: Colors.grey),
+                children: [
+                  _buildRow("Cbl Id", row[1]),
+                  _buildRow("Name", row[3]),
+                  _buildRow("MSO", row[4]),
+                  _buildRow("STB No.", row[5]),
+                  _buildRow("Pack", row[6]),
+                  _buildRow("Phone No.", row[7]),
+                  _buildRow("Extra Pack", row[8]),
+                  _buildRow("EC Amt", row[9]),
+                  _buildRow("Pack Amt", row[10]),
+                  _buildRow("Extra Pack Amt", row[11]),
+                  _buildRow("Disc", row[12]),
+                  _buildRow("Prev Bal", row[13]),
+                  _buildRow("Final Amt", row[14]),
+                  _buildRow("Cash Collected Amt", row[15]),
+                  _buildRow("Onine Collected Amt", row[16]),
+                  _buildRow("Balance", row[17]),
+                  _buildRow("Status", row[18]),
+                ],
+              ),
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text("Details"),
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back),
-          onPressed: () => Navigator.pop(context),
+              SizedBox(height: 20),
+
+              Row(
+                children: [
+                  Expanded(
+                    child: ElevatedButton(
+                      onPressed: _isPaymentFlowActive
+                          ? null
+                          : () => startPayment("Pay Cash"),
+                      child: const Text("Pay Cash"),
+                    ),
+                  ),
+
+                  const SizedBox(width: 10),
+
+                  Expanded(
+                    child: ElevatedButton(
+                      onPressed: _isPaymentFlowActive
+                          ? null
+                          : () => startPayment("Pay Online"),
+                      child: const Text("Pay Online"),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Other fields table
-            Table(
-              columnWidths: const {
-                0: IntrinsicColumnWidth(),
-                1: FlexColumnWidth(),
-              },
-              border: TableBorder.all(color: Colors.grey),
-              children: [
-                _buildRow("Cbl Id", row[1]),
-                _buildRow("Name", row[3]),
-                _buildRow("MSO", row[4]),
-                _buildRow("STB No.", row[5]),
-                _buildRow("Pack", row[6]),
-                _buildRow("Phone No.", row[7]),
-                _buildRow("Extra Pack", row[8]),
-                _buildRow("EC Amt", row[9]),
-                _buildRow("Pack Amt", row[10]),
-                _buildRow("Extra Pack Amt", row[11]),
-                _buildRow("Disc", row[12]),
-                _buildRow("Prev Bal", row[13]),
-                _buildRow("Final Amt", row[14]),
-                _buildRow("Cash Collected Amt", row[15]),
-                _buildRow("Onine Collected Amt", row[16]),
-                _buildRow("Balance", row[17]),
-                _buildRow("Status", row[18]),
-              ],
-            ),
+    );
+  }
 
-            SizedBox(height: 20),
+  Future<double?> showPaymentDialog(BuildContext context, String paymentType) {
+    final double balance = double.tryParse(row[17].toString()) ?? 0.0;
 
-            // Row(
-            //   mainAxisAlignment: MainAxisAlignment.start,
-            //   children: [
-            //     Text(
-            //       "Get Last Bidding Details:",
-            //       style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
-            //     ),
-            //     SizedBox(width: 16),
-            //     InkWell(
-            //       child: Text(
-            //         "Click Here",
-            //         style: TextStyle(
-            //           color: Colors.blue,
-            //           fontWeight: FontWeight.bold,
-            //           // decoration: TextDecoration.underline,
-            //           fontSize: 16,
-            //         ),
-            //       ),
-            //       onTap: () {
-            //         Navigator.push(
-            //           context,
-            //           MaterialPageRoute(
-            //             builder: (context) => BiddingDetailsPage(
-            //               groupName: row[19]
-            //                   .replaceAll(RegExp(r'[\r\n]+'), '')
-            //                   .replaceAll(" ", "")
-            //                   .toString(),
-            //               custName:
-            //                   "${row[2].toString()} : ${row[3].toString()}",
-            //             ),
-            //           ),
-            //         );
-            //       },
-            //     ),
-            //   ],
-            // ),
-
-            // SizedBox(height: 20),
-
-            // Text(
-            //   "Group Specific Name List:",
-            //   style: TextStyle(fontWeight: FontWeight.bold),
-            // ),
-
-            // // Display each group as a link
-            // Column(
-            //   crossAxisAlignment: CrossAxisAlignment.start,
-            //   children: groupList.map((group) {
-            //     return InkWell(
-            //       child: Padding(
-            //         padding: const EdgeInsets.symmetric(vertical: 4.0),
-            //         child: Text(
-            //           group,
-            //           style: TextStyle(
-            //             color: Colors.blue,
-            //             // decoration: TextDecoration.underline,
-            //           ),
-            //         ),
-            //       ),
-            //       onTap: () {
-            //         // Extract text before "-" if present
-            //         final sheetName = group.contains("-")
-            //             ? group.split("-")[0].trim()
-            //             : group;
-
-            //         Navigator.push(
-            //           context,
-            //           MaterialPageRoute(
-            //             builder: (context) =>
-            //                 GroupDetailsPage(sheetName: sheetName),
-            //           ),
-            //         );
-            //       },
-            //     );
-            //   }).toList(),
-            // ),
-          ],
-        ),
-      ),
+    return showDialog<double>(
+      context: context,
+      builder: (context) =>
+          PaymentDialog(paymentType: paymentType, balance: balance),
     );
   }
 
@@ -546,355 +514,212 @@ class DetailPage extends StatelessWidget {
       ],
     );
   }
-}
 
-class GroupDetailsPage extends StatefulWidget {
-  final String sheetName;
+  Future<void> startPayment(String paymentType) async {
+    if (_isPaymentFlowActive) return;
 
-  const GroupDetailsPage({super.key, required this.sheetName});
+    setState(() {
+      _isPaymentFlowActive = true;
+    });
 
-  @override
-  State<GroupDetailsPage> createState() => _GroupDetailsPageState();
-}
-
-class _GroupDetailsPageState extends State<GroupDetailsPage> {
-  List<List<dynamic>> tableData = [];
-  bool isLoading = true;
-
-  @override
-  void initState() {
-    super.initState();
-    fetchGroupData();
-  }
-
-  Future<void> fetchGroupData() async {
     try {
-      final url = Uri.parse(groupWiseAppUrl).replace(
-        queryParameters: {
-          'idToken': "viju", //idToken,
-          'sheet': widget.sheetName,
-        },
+      // Open payment popup
+      final amount = await showPaymentDialog(context, paymentType);
+
+      // User cancelled the popup
+      if (!mounted || amount == null) return;
+
+      // Get existing collected amount
+      final int columnIndex = paymentType == "Pay Cash" ? 15 : 16;
+
+      final existingAmount = double.tryParse(row[columnIndex].toString()) ?? 0;
+
+      // Add new payment to existing collected amount
+      final totalAmount = existingAmount + amount;
+
+      // Update Google Sheet
+      final result = await updatePayment(
+        customerId: row[1].toString(),
+        paymentType: paymentType == "Pay Cash" ? "cash" : "online",
+        amount: totalAmount,
+        sheetName: row[19].toString(),
+        rowNumber: int.parse(row[20].toString()),
       );
 
-      final response = await http.get(url);
+      if (!mounted) return;
 
-      if (response.statusCode == 200) {
-        final decoded = json.decode(response.body);
+      // Refresh displayed values
+      setState(() {
+        _paymentUpdated = true;
+        row[columnIndex] = totalAmount;
 
-        // Ensure it's a List of Lists
-        if (decoded is List) {
-          setState(() {
-            // Skip the first row (headers)
-            tableData = decoded
-                .map<List<dynamic>>((row) {
-                  return List<dynamic>.from(row);
-                })
-                .skip(1)
-                .toList();
-            isLoading = false;
-          });
-        } else {
-          setState(() => isLoading = false);
+        if (result['updatedBalance'] != null) {
+          row[17] = result['updatedBalance'];
         }
-      } else {
-        if (mounted) {
-          setState(() {
-            isLoading = false;
-          });
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text("Error: ${response.statusCode}")),
-          );
-        }
-      }
+      });
+
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(result['message'] ?? 'Payment updated successfully'),
+            backgroundColor: Colors.green,
+          ),
+        );
     } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text('Payment update failed: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+    } finally {
       if (mounted) {
         setState(() {
-          isLoading = false;
+          _isPaymentFlowActive = false;
         });
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text("Error: $e")));
       }
     }
+
+    // Navigator.pop(context, true);
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text("Group: ${widget.sheetName}"),
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back),
-          onPressed: () => Navigator.pop(context),
-        ),
-      ),
-      body: isLoading
-          ? Center(child: CircularProgressIndicator())
-          : SingleChildScrollView(
-              scrollDirection: Axis.horizontal, // allow wide tables
-              child: SingleChildScrollView(
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.vertical,
-                  child: DataTable(
-                    headingRowColor: WidgetStateProperty.resolveWith<Color?>(
-                      (states) => const Color.fromARGB(234, 250, 100, 30),
-                    ),
-                    border: TableBorder.all(color: Colors.grey),
-                    columnSpacing: 8, // tighter spacing
-                    columns: [
-                      DataColumn(label: Text("Chit ID")),
-                      DataColumn(label: Text("English Name")),
-                      DataColumn(label: Text("Area")),
-                      DataColumn(label: Text("Agent")),
-                      DataColumn(label: Text("Taken Date")),
-                      DataColumn(label: Text("Month")),
-                      DataColumn(label: Text("Disc Amt")),
-                      DataColumn(label: Text("Ind kasar")),
-                      DataColumn(label: Text("Sett. Amt")),
-                    ],
-                    rows: List.generate(tableData.length, (rowIndex) {
-                      final row = tableData[rowIndex];
-
-                      final mappedRow = [
-                        row[1], // Chit ID
-                        row[2], // English Name
-                        row[3], // Area
-                        row[4], // Agent
-                        row[6], // Taken Date
-                        row[7], // Taken Month
-                        row[8], // Disc Amt
-                        row[10], // Ind kasar
-                        row[9], // Sett. Amt
-                      ];
-
-                      return DataRow(
-                        color: WidgetStateProperty.resolveWith<Color?>(
-                          (states) => rowIndex.isEven
-                              ? const Color.fromARGB(255, 255, 255, 255)
-                              : const Color.fromARGB(204, 253, 162, 43),
-                        ),
-                        cells: List.generate(mappedRow.length, (index) {
-                          final value = mappedRow[index]?.toString() ?? "";
-
-                          // 👉 Give English Name more width, keep others compact
-                          if (index == 1) {
-                            return DataCell(
-                              SizedBox(
-                                width: 200, // wider for names
-                                child: Text(value, softWrap: true),
-                              ),
-                            );
-                          } else {
-                            return DataCell(
-                              SizedBox(
-                                width: 70, // compact for numbers/short text
-                                child: Text(value, softWrap: true),
-                              ),
-                            );
-                          }
-                        }),
-                      );
-                    }),
-                  ),
-                ),
-              ),
-            ),
+  Future<Map<String, dynamic>> updatePayment({
+    required String customerId,
+    required String paymentType,
+    required double amount,
+    required String sheetName,
+    required int rowNumber,
+  }) async {
+    final response = await http.post(
+      Uri.parse(paymentListAppUrl),
+      body: {
+        'idToken': 'viju',
+        'action': 'updatePayment',
+        'customerId': customerId,
+        'paymentType': paymentType,
+        'amount': amount.toString(),
+        'sheetName': sheetName,
+        'rowNumber': rowNumber.toString(),
+      },
     );
+
+    final result = jsonDecode(response.body);
+
+    if (result['status'] != 'Success') {
+      throw Exception(result['message'] ?? 'Payment update failed');
+    }
+
+    return result;
   }
 }
 
-class BiddingDetailsPage extends StatefulWidget {
-  final String groupName;
-  final String custName;
-  const BiddingDetailsPage({
+class PaymentDialog extends StatefulWidget {
+  final String paymentType;
+  final double balance;
+
+  const PaymentDialog({
     super.key,
-    required this.groupName,
-    required this.custName,
+    required this.paymentType,
+    required this.balance,
   });
 
   @override
-  State<BiddingDetailsPage> createState() => _BiddingDetailsPageState();
+  State<PaymentDialog> createState() => _PaymentDialogState();
 }
 
-class _BiddingDetailsPageState extends State<BiddingDetailsPage> {
-  List<List<dynamic>> biddingData = [];
-  bool isLoading = true;
+class _PaymentDialogState extends State<PaymentDialog> {
+  late TextEditingController controller;
+  bool isValid = true;
+  bool grtVal = false;
 
   @override
   void initState() {
     super.initState();
-    fetchBiddingDetails();
+
+    controller = TextEditingController(text: widget.balance.toString());
+
+    //  isValid = widget.balance > 0;
   }
 
-  Future<void> fetchBiddingDetails() async {
-    try {
-      final url = Uri.parse(groupWiseAppUrl).replace(
-        queryParameters: {
-          'idToken': "viju", //idToken,
-          'func': 'lastBidding',
-          'groupName': widget.groupName,
-        },
-      );
-
-      final response = await http.get(url);
-
-      if (response.statusCode == 200) {
-        final decoded = json.decode(response.body);
-        setState(() {
-          biddingData = decoded.map<List<dynamic>>((row) {
-            return List<dynamic>.from(row);
-          }).toList();
-          isLoading = false;
-        });
-      } else {
-        setState(() => isLoading = false);
-      }
-    } catch (e) {
-      setState(() => isLoading = false);
-    }
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: LayoutBuilder(
-          builder: (context, constraints) {
-            return ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: constraints.maxWidth),
+    return AlertDialog(
+      title: Text(widget.paymentType),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text("Balance: ₹${widget.balance.toStringAsFixed(2)}"),
+
+          const SizedBox(height: 15),
+
+          TextField(
+            controller: controller,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: const InputDecoration(
+              labelText: "Enter Amount",
+              prefixText: "₹ ",
+              border: OutlineInputBorder(),
+            ),
+            onChanged: (value) {
+              final amount = double.tryParse(value) ?? 0;
+
+              setState(() {
+                isValid = amount > 0;
+                grtVal = amount > widget.balance;
+              });
+            },
+          ),
+
+          if (!isValid)
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
               child: Text(
-                "${widget.custName} - Chit Details",
-                softWrap: true,
-                overflow: TextOverflow.visible,
-                maxLines: 2, // allow wrapping into 2 lines
-                textAlign: TextAlign.left,
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-              ),
-            );
-          },
-        ),
-        // title: Text("${widget.custName} - Bidding Details"),
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back),
-          onPressed: () => Navigator.pop(context),
-        ),
-      ),
-      body: isLoading
-          ? Center(child: CircularProgressIndicator())
-          : SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: DataTable(
-                headingRowColor: WidgetStateProperty.resolveWith<Color?>(
-                  (states) => const Color.fromARGB(234, 250, 100, 30),
-                ),
-                border: TableBorder.all(
-                  color: const Color.fromARGB(255, 0, 0, 0),
-                ),
-                columnSpacing: 8, // tighter spacing
-                columns: const [
-                  DataColumn(
-                    label: SizedBox(
-                      width: 40, // narrow width
-                      child: Text(
-                        "Grp",
-                        softWrap: true,
-                        textAlign: TextAlign.center,
-                      ),
-                    ),
-                  ),
-                  DataColumn(
-                    label: SizedBox(
-                      width: 40, // narrow width
-                      child: Text(
-                        "Date",
-                        softWrap: true,
-                        textAlign: TextAlign.center,
-                      ),
-                    ),
-                  ),
-                  DataColumn(
-                    label: SizedBox(
-                      width: 40, // narrow width
-                      child: Text(
-                        "Total Mont",
-                        softWrap: true,
-                        textAlign: TextAlign.center,
-                      ),
-                    ),
-                  ),
-                  DataColumn(
-                    label: SizedBox(
-                      width: 55, // narrow width
-                      child: Text(
-                        "Last Disc Amt",
-                        softWrap: true,
-                        textAlign: TextAlign.center,
-                      ),
-                    ),
-                  ),
-                  DataColumn(
-                    label: SizedBox(
-                      width: 55, // narrow width
-                      child: Text(
-                        "Last Sett. Amt",
-                        softWrap: true,
-                        textAlign: TextAlign.center,
-                      ),
-                    ),
-                  ),
-                  DataColumn(
-                    label: SizedBox(
-                      width: 55, // narrow width
-                      child: Text(
-                        "Kasar Bal",
-                        softWrap: true,
-                        textAlign: TextAlign.center,
-                      ),
-                    ),
-                  ),
-                ],
-
-                rows: List.generate(biddingData.length, (rowIndex) {
-                  final row = biddingData[rowIndex];
-
-                  final mappedRow = [
-                    row[0], // Group
-                    row[1].replaceAll("-", "- "), // Date
-                    row[2], // Total Month
-                    row[3], // Last Disc Amt
-                    row[4], // Last Sett. Amt
-                    row[5], // Kasar Bal
-                  ];
-
-                  return DataRow(
-                    color: WidgetStateProperty.resolveWith<Color?>(
-                      (states) => rowIndex.isEven
-                          ? const Color.fromARGB(255, 255, 255, 255)
-                          : const Color.fromARGB(204, 253, 162, 43),
-                    ),
-                    cells: List.generate(mappedRow.length, (index) {
-                      final value = mappedRow[index]?.toString() ?? "";
-
-                      if (index == 0 || index == 1 || index == 2) {
-                        return DataCell(
-                          SizedBox(
-                            width: 40, // wider for names
-                            child: Text(value, softWrap: true),
-                          ),
-                        );
-                      } else {
-                        return DataCell(
-                          SizedBox(
-                            width: 55, // compact for numbers/short text
-                            child: Text(value, softWrap: true),
-                          ),
-                        );
-                      }
-                    }),
-                  );
-                }),
+                "Enter an amount greater than 0 ",
+                style: TextStyle(color: Colors.red, fontSize: 12),
               ),
             ),
+          if (grtVal)
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Text(
+                "Warn : You are entring an amount greater than balance ",
+                style: TextStyle(
+                  color: Color.fromARGB(255, 250, 134, 2),
+                  fontSize: 12,
+                ),
+              ),
+            ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text("Cancel"),
+        ),
+
+        ElevatedButton(
+          onPressed: isValid
+              ? () {
+                  final amount = double.parse(controller.text);
+
+                  Navigator.pop(context, amount);
+                  // await handlePaymentUpdate(paymentType, enteredAmount);
+                }
+              : null,
+          child: const Text("Update"),
+        ),
+      ],
     );
   }
 }
